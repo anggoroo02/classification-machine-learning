@@ -1,0 +1,29 @@
+{
+    "model_name": "Logistic Regression",
+    "training_date": "2026-07-22 17:19:45",
+    "dataset": "Train.csv",
+    "target_column": "Reached.on.Time_Y.N",
+    "feature_columns": [
+        "Warehouse_block",
+        "Mode_of_Shipment",
+        "Customer_care_calls",
+        "Customer_rating",
+        "Cost_of_the_Product",
+        "Prior_purchases",
+        "Product_importance",
+        "Gender",
+        "Discount_offered",
+        "Weight_in_gms"
+    ],
+    "train_samples": 8799,
+    "test_samples": 2200,
+    "cv_folds": 5,
+    "best_parameters": null,
+    "metrics": {
+        "accuracy": 0.6381818181818182,
+        "precision": 0.7063048683160414,
+        "recall": 0.674028941355674,
+        "f1": 0.6897895557287607,
+        "roc_auc": 0.7183296683670621
+    }
+}

@@ -11,7 +11,12 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
-
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from datetime import datetime
+import json
+import joblib
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.impute import SimpleImputer
@@ -43,6 +48,9 @@ from sklearn.metrics import (
 # ==========================================================
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+MODEL_DIR = BASE_DIR / "models"
+MODEL_DIR.mkdir(exist_ok=True)
 
 DATA_PATH = BASE_DIR / "data" / "Train.csv"
 
@@ -436,8 +444,16 @@ def evaluate_model(model, X_test, y_test):
     plt.close()
 
     # ==========================================
-    # Save Metrics
+    # Save Metrics & Metadata
     # ==========================================
+    metrics = {
+        "accuracy": float(accuracy),
+        "precision": float(precision),
+        "recall": float(recall),
+        "f1": float(f1),
+        "roc_auc": float(roc_auc),
+    }
+
     metrics_df = pd.DataFrame({
         "Metric": [
             "Accuracy",
@@ -455,19 +471,32 @@ def evaluate_model(model, X_test, y_test):
         ]
     })
 
+    # Simpan file metadata.json
+    with open(
+        MODEL_DIR / "metadata.json",
+        "w",
+        encoding="utf-8"
+    ) as file:
+        json.dump(metrics, file, indent=4)
+
+    print("Metadata berhasil disimpan.")
+    print("\n")
+    print("=" * 60)
+    print("MODEL SAVED")
+    print("=" * 60)
+
+    print(MODEL_DIR / "model.joblib")
+    print(MODEL_DIR / "metadata.json")
+
     metrics_df.to_csv(
         REPORT_PATH / "evaluation_metrics.csv",
         index=False
     )
 
+    print("\nPipeline berhasil disimpan.")
+
     # Return metrics untuk metadata atau print di main()
-    return {
-        "accuracy": accuracy,
-        "precision": precision,
-        "recall": recall,
-        "f1": f1,
-        "roc_auc": roc_auc,
-    }
+    return metrics
 
 # ==========================================================
 # MAIN
@@ -523,9 +552,51 @@ def main():
         X_test,
         y_test,
     )
+    # bjir lupa manggil fungsi buat save models
+    save_model(
+            best_pipeline=best_pipeline,
+            best_model_name=best_model_name,
+            metrics=metrics,
+            X=X,
+            X_train=X_train,
+            X_test=X_test
+        )
 
-    print("\nFinal Metrics")
+def save_model(
+    best_pipeline,
+    best_model_name,
+    metrics,
+    X,
+    X_train,
+    X_test,
+    best_params=None
+):
+    # 1. Simpan model pipeline dengan joblib
+    joblib.dump(
+        best_pipeline,
+        MODEL_DIR / "model.joblib"
+    )
+
+    # 2. Susun dictionary metadata
+    metadata = {
+        "model_name": best_model_name,
+        "training_date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "dataset": "Train.csv",
+        "target_column": "Reached.on.Time_Y.N",
+        "feature_columns": list(X.columns),
+        "train_samples": len(X_train),
+        "test_samples": len(X_test),
+        "cv_folds": 5,
+        "best_parameters": best_params,
+        "metrics": metrics
+    }
+
+    # 3. Simpan metadata ke file JSON dengan blok 'with open'
+    with open(MODEL_DIR / "metadata.json", "w", encoding="utf-8") as file:
+        json.dump(metadata, file, indent=4)
+
+    print("Pipeline dan metadata berhasil disimpan.")
+    print("\nFinal Metrics:")
     print(metrics)
-
 if __name__ == "__main__":
     main()
