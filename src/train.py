@@ -20,6 +20,7 @@ from sklearn.model_selection import (
     StratifiedKFold,
     cross_val_score,
     train_test_split,
+    GridSearchCV
 )
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -219,12 +220,109 @@ def train_models(preprocessor, X_train, y_train):
 # SAVE RESULT
 # ==========================================================
 
-def save_results(result_df):
+def save_results(result_df, preprocessor, X_train, y_train):
 
     result_df.to_csv(
         REPORT_PATH / "cv_results.csv",
         index=False,
     )
+
+    best_model_name = result_df.loc[
+        result_df["Mean F1"].idxmax(),
+        "Model"
+    ]
+
+    print("\n")
+    print("="*60)
+    print("MODEL TERBAIK")
+    print("="*60)
+    print(best_model_name)
+
+    param_grids = {
+
+        "Logistic Regression": {
+            "classifier__C": [0.1, 1, 10],
+            "classifier__solver": ["lbfgs"]
+        },
+
+        "Random Forest": {
+            "classifier__n_estimators": [100, 200],
+            "classifier__max_depth": [None, 10, 20],
+            "classifier__min_samples_split": [2, 5],
+            "classifier__min_samples_leaf": [1, 2]
+        },
+
+        "Gradient Boosting": {
+            "classifier__n_estimators": [100, 200],
+            "classifier__learning_rate": [0.01, 0.1],
+            "classifier__max_depth": [3, 5]
+        }
+
+    }
+
+    models = build_models()
+
+    cv = StratifiedKFold(
+        n_splits=5,
+        shuffle=True,
+        random_state=42,
+    )
+
+    best_classifier = models[best_model_name]
+    final_pipeline = Pipeline(
+        steps=[
+            ("preprocessor", preprocessor),
+            ("classifier", best_classifier),
+        ]
+    )
+    grid_search = GridSearchCV(
+
+        estimator=final_pipeline,
+
+        param_grid=param_grids[best_model_name],
+
+        scoring="f1",
+
+        cv=cv,
+
+        n_jobs=-1,
+
+        verbose=2
+
+    )
+    print("\n")
+    print("="*60)
+    print("HYPERPARAMETER TUNING")
+    print("="*60)
+
+    grid_search.fit(
+        X_train,
+        y_train
+    )
+    print("\nBest Parameter")
+
+    print(grid_search.best_params_)
+
+    print("\nBest F1 Score")
+
+    print(grid_search.best_score_)
+
+    best_result = pd.DataFrame({
+        "Model": [best_model_name],
+        "Best F1": [grid_search.best_score_]
+    })
+
+    best_result.to_csv(
+        BASE_DIR / "reports" / "best_model.csv",
+        index=False
+    )
+    with open(
+        BASE_DIR / "reports" / "best_parameters.txt",
+        "w"
+    ) as file:
+
+        for key, value in grid_search.best_params_.items():
+            file.write(f"{key}: {value}\n")
 
     plt.figure(figsize=(8, 5))
 
@@ -296,7 +394,7 @@ def main():
 
     print(result_df)
 
-    save_results(result_df)
+    save_results(result_df, preprocessor, X_train, y_train)
 
     print()
     print("=" * 60)
