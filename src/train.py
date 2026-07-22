@@ -24,6 +24,18 @@ from sklearn.model_selection import (
 )
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+    ConfusionMatrixDisplay,
+    precision_score,
+    recall_score,
+    f1_score,
+    roc_auc_score,
+    RocCurveDisplay,
+    PrecisionRecallDisplay,
+)
 
 
 # ==========================================================
@@ -220,110 +232,14 @@ def train_models(preprocessor, X_train, y_train):
 # SAVE RESULT
 # ==========================================================
 
-def save_results(result_df, preprocessor, X_train, y_train):
-
+def save_results(result_df):
+    # Simpan tabel hasil cross-validation
     result_df.to_csv(
         REPORT_PATH / "cv_results.csv",
         index=False,
     )
 
-    best_model_name = result_df.loc[
-        result_df["Mean F1"].idxmax(),
-        "Model"
-    ]
-
-    print("\n")
-    print("="*60)
-    print("MODEL TERBAIK")
-    print("="*60)
-    print(best_model_name)
-
-    param_grids = {
-
-        "Logistic Regression": {
-            "classifier__C": [0.1, 1, 10],
-            "classifier__solver": ["lbfgs"]
-        },
-
-        "Random Forest": {
-            "classifier__n_estimators": [100, 200],
-            "classifier__max_depth": [None, 10, 20],
-            "classifier__min_samples_split": [2, 5],
-            "classifier__min_samples_leaf": [1, 2]
-        },
-
-        "Gradient Boosting": {
-            "classifier__n_estimators": [100, 200],
-            "classifier__learning_rate": [0.01, 0.1],
-            "classifier__max_depth": [3, 5]
-        }
-
-    }
-
-    models = build_models()
-
-    cv = StratifiedKFold(
-        n_splits=5,
-        shuffle=True,
-        random_state=42,
-    )
-
-    best_classifier = models[best_model_name]
-    final_pipeline = Pipeline(
-        steps=[
-            ("preprocessor", preprocessor),
-            ("classifier", best_classifier),
-        ]
-    )
-    grid_search = GridSearchCV(
-
-        estimator=final_pipeline,
-
-        param_grid=param_grids[best_model_name],
-
-        scoring="f1",
-
-        cv=cv,
-
-        n_jobs=-1,
-
-        verbose=2
-
-    )
-    print("\n")
-    print("="*60)
-    print("HYPERPARAMETER TUNING")
-    print("="*60)
-
-    grid_search.fit(
-        X_train,
-        y_train
-    )
-    print("\nBest Parameter")
-
-    print(grid_search.best_params_)
-
-    print("\nBest F1 Score")
-
-    print(grid_search.best_score_)
-
-    best_result = pd.DataFrame({
-        "Model": [best_model_name],
-        "Best F1": [grid_search.best_score_]
-    })
-
-    best_result.to_csv(
-        BASE_DIR / "reports" / "best_model.csv",
-        index=False
-    )
-    with open(
-        BASE_DIR / "reports" / "best_parameters.txt",
-        "w"
-    ) as file:
-
-        for key, value in grid_search.best_params_.items():
-            file.write(f"{key}: {value}\n")
-
+    # Buat grafik perbandingan model
     plt.figure(figsize=(8, 5))
 
     plt.bar(
@@ -342,67 +258,274 @@ def save_results(result_df, preprocessor, X_train, y_train):
 
     plt.close()
 
+# select best model
+def select_best_model(result_df):
+    best_model_name = result_df.loc[
+        result_df["Mean F1"].idxmax(),
+        "Model"
+    ]
+
+    return best_model_name
+
+# tune best model
+def tune_best_model(
+    best_model_name,
+    models,
+    preprocessor,
+    X_train,
+    y_train,
+    cv,
+):
+    param_grids = {
+        "Logistic Regression": {
+            "classifier__C": [0.1, 1, 10],
+            "classifier__solver": ["lbfgs"]
+        },
+
+        "Random Forest": {
+            "classifier__n_estimators": [100, 200],
+            "classifier__max_depth": [None, 10, 20],
+            "classifier__min_samples_split": [2, 5],
+            "classifier__min_samples_leaf": [1, 2]
+        },
+
+        "Gradient Boosting": {
+            "classifier__n_estimators": [100, 200],
+            "classifier__learning_rate": [0.01, 0.1],
+            "classifier__max_depth": [3, 5]
+        }
+    }
+
+    best_classifier = models[best_model_name]
+
+    final_pipeline = Pipeline(
+        steps=[
+            ("preprocessor", preprocessor),
+            ("classifier", best_classifier),
+        ]
+    )
+
+    grid_search = GridSearchCV(
+        estimator=final_pipeline,
+        param_grid=param_grids[best_model_name],
+        scoring="f1",
+        cv=cv,
+        n_jobs=-1,
+        verbose=2
+    )
+
+    # Jalankan tuning
+    grid_search.fit(X_train, y_train)
+
+    print("\nBest Parameter")
+    print(grid_search.best_params_)
+
+    print("\nBest F1 Score")
+    print(grid_search.best_score_)
+
+    # Simpan parameter terbaik
+    with open(
+        REPORT_PATH / "best_parameters.txt",
+        "w"
+    ) as file:
+        for key, value in grid_search.best_params_.items():
+            file.write(f"{key}: {value}\n")
+
+    # Simpan model terbaik
+    best_result = pd.DataFrame({
+        "Model": [best_model_name],
+        "Best F1": [grid_search.best_score_]
+    })
+
+    best_result.to_csv(
+        REPORT_PATH / "best_model.csv",
+        index=False
+    )
+
+    # Return pipeline terbaik
+    return grid_search.best_estimator_
+
+# evaluate mode
+def evaluate_model(model, X_test, y_test):
+    # ==========================================
+    # Prediction
+    # ==========================================
+    y_pred = model.predict(X_test)
+    y_prob = model.predict_proba(X_test)[:, 1]
+
+    # ==========================================
+    # Metrics
+    # ==========================================
+    accuracy = accuracy_score(y_test, y_pred)
+    precision = precision_score(y_test, y_pred)
+    recall = recall_score(y_test, y_pred)
+    f1 = f1_score(y_test, y_pred)
+    roc_auc = roc_auc_score(y_test, y_prob)
+
+    print(f"Accuracy : {accuracy:.4f}")
+    print(f"Precision: {precision:.4f}")
+    print(f"Recall   : {recall:.4f}")
+    print(f"F1 Score : {f1:.4f}")
+    print(f"ROC AUC  : {roc_auc:.4f}")
+
+    # ==========================================
+    # Classification Report
+    # ==========================================
+    report = classification_report(y_test, y_pred)
+
+    print()
+    print(report)
+
+    with open(
+        REPORT_PATH / "classification_report.txt",
+        "w"
+    ) as file:
+        file.write(report)
+
+    # ==========================================
+    # Confusion Matrix
+    # ==========================================
+    cm = confusion_matrix(y_test, y_pred)
+
+    disp = ConfusionMatrixDisplay(
+        confusion_matrix=cm
+    )
+
+    disp.plot()
+
+    plt.title("Confusion Matrix")
+
+    plt.savefig(
+        REPORT_PATH / "confusion_matrix.png",
+        dpi=300,
+        bbox_inches="tight"
+    )
+
+    plt.close()
+
+    # ==========================================
+    # ROC Curve
+    # ==========================================
+    RocCurveDisplay.from_predictions(
+        y_test,
+        y_prob
+    )
+
+    plt.savefig(
+        REPORT_PATH / "roc_curve.png",
+        dpi=300,
+        bbox_inches="tight"
+    )
+
+    plt.close()
+
+    # ==========================================
+    # Precision Recall Curve
+    # ==========================================
+    PrecisionRecallDisplay.from_predictions(
+        y_test,
+        y_prob
+    )
+
+    plt.savefig(
+        REPORT_PATH / "precision_recall_curve.png",
+        dpi=300,
+        bbox_inches="tight"
+    )
+
+    plt.close()
+
+    # ==========================================
+    # Save Metrics
+    # ==========================================
+    metrics_df = pd.DataFrame({
+        "Metric": [
+            "Accuracy",
+            "Precision",
+            "Recall",
+            "F1 Score",
+            "ROC AUC"
+        ],
+        "Value": [
+            accuracy,
+            precision,
+            recall,
+            f1,
+            roc_auc
+        ]
+    })
+
+    metrics_df.to_csv(
+        REPORT_PATH / "evaluation_metrics.csv",
+        index=False
+    )
+
+    # Return metrics untuk metadata atau print di main()
+    return {
+        "accuracy": accuracy,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+        "roc_auc": roc_auc,
+    }
 
 # ==========================================================
 # MAIN
 # ==========================================================
 
 def main():
-
-    print("=" * 60)
-    print("LOAD DATASET")
-    print("=" * 60)
-
+    # Load & prepare data
     df = load_dataset()
-
     X, y = prepare_dataset(df)
 
-    X_train, X_test, y_train, y_test = split_dataset(
-        X,
-        y,
-    )
+    X_train, X_test, y_train, y_test = split_dataset(X, y)
 
-    print(f"Feature Shape : {X.shape}")
-    print(f"Target Shape  : {y.shape}")
-
-    print()
-
-    print(f"Training Shape : {X_train.shape}")
-    print(f"Testing Shape  : {X_test.shape}")
-
-    print()
-
+    # Preprocessor
     preprocessor = build_preprocessor()
 
-    print("=" * 60)
-    print("PREPROCESSOR")
-    print("=" * 60)
-
-    print(preprocessor)
-
-    print()
-
-    print("=" * 60)
-    print("MODEL COMPARISON")
-    print("=" * 60)
-
+    # Compare models
     result_df = train_models(
         preprocessor,
         X_train,
         y_train,
     )
 
-    print(result_df)
+    save_results(result_df)
 
-    save_results(result_df, preprocessor, X_train, y_train)
+    # Select best model
+    best_model_name = select_best_model(result_df)
 
-    print()
-    print("=" * 60)
-    print("Training Finished")
-    print("=" * 60)
-    print(f"CSV   : {REPORT_PATH / 'cv_results.csv'}")
-    print(f"Chart : {REPORT_PATH / 'model_comparison.png'}")
+    print(f"Best Model: {best_model_name}")
 
+    # Build models dictionary
+    models = build_models()
+
+    # Cross-validation object
+    cv = StratifiedKFold(
+        n_splits=5,
+        shuffle=True,
+        random_state=42,
+    )
+
+    # Hyperparameter tuning
+    best_pipeline = tune_best_model(
+        best_model_name,
+        models,
+        preprocessor,
+        X_train,
+        y_train,
+        cv,
+    )
+
+    # Final evaluation (test set disentuh sekali)
+    metrics = evaluate_model(
+        best_pipeline,
+        X_test,
+        y_test,
+    )
+
+    print("\nFinal Metrics")
+    print(metrics)
 
 if __name__ == "__main__":
     main()
