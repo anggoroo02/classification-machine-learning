@@ -9,11 +9,18 @@ Author : Anggoro Jati
 
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import pandas as pd
 
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.impute import SimpleImputer
-from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import (
+    StratifiedKFold,
+    cross_val_score,
+    train_test_split,
+)
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -23,7 +30,11 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 # ==========================================================
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
 DATA_PATH = BASE_DIR / "data" / "Train.csv"
+
+REPORT_PATH = BASE_DIR / "reports"
+REPORT_PATH.mkdir(exist_ok=True)
 
 
 # ==========================================================
@@ -31,14 +42,7 @@ DATA_PATH = BASE_DIR / "data" / "Train.csv"
 # ==========================================================
 
 def load_dataset() -> pd.DataFrame:
-    """
-    Load raw dataset from data folder.
-
-    Returns
-    -------
-    pd.DataFrame
-        Raw dataset.
-    """
+    """Load raw dataset."""
 
     return pd.read_csv(DATA_PATH)
 
@@ -48,12 +52,8 @@ def load_dataset() -> pd.DataFrame:
 # ==========================================================
 
 def prepare_dataset(df: pd.DataFrame):
-    """
-    Remove unnecessary columns and split
-    into features and target.
-    """
+    """Remove ID and split feature-target."""
 
-    # Remove identifier
     df = df.drop(columns=["ID"])
 
     X = df.drop(columns=["Reached.on.Time_Y.N"])
@@ -67,9 +67,6 @@ def prepare_dataset(df: pd.DataFrame):
 # ==========================================================
 
 def split_dataset(X, y):
-    """
-    Split dataset into training and testing.
-    """
 
     return train_test_split(
         X,
@@ -102,13 +99,10 @@ CATEGORICAL_FEATURES = [
 
 
 # ==========================================================
-# PREPROCESSING PIPELINE
+# PREPROCESSOR
 # ==========================================================
 
 def build_preprocessor() -> ColumnTransformer:
-    """
-    Create preprocessing pipeline.
-    """
 
     numeric_transformer = Pipeline(
         steps=[
@@ -122,14 +116,12 @@ def build_preprocessor() -> ColumnTransformer:
             ("imputer", SimpleImputer(strategy="most_frequent")),
             (
                 "encoder",
-                OneHotEncoder(
-                    handle_unknown="ignore"
-                ),
+                OneHotEncoder(handle_unknown="ignore"),
             ),
         ]
     )
 
-    preprocessor = ColumnTransformer(
+    return ColumnTransformer(
         transformers=[
             (
                 "numeric",
@@ -146,7 +138,111 @@ def build_preprocessor() -> ColumnTransformer:
         verbose_feature_names_out=False,
     )
 
-    return preprocessor
+
+# ==========================================================
+# BUILD MODELS
+# ==========================================================
+
+def build_models():
+
+    return {
+        "Logistic Regression": LogisticRegression(
+            random_state=42,
+            max_iter=1000,
+        ),
+        "Random Forest": RandomForestClassifier(
+            random_state=42,
+        ),
+        "Gradient Boosting": GradientBoostingClassifier(
+            random_state=42,
+        ),
+    }
+
+
+# ==========================================================
+# CROSS VALIDATION
+# ==========================================================
+
+def train_models(preprocessor, X_train, y_train):
+
+    models = build_models()
+
+    cv = StratifiedKFold(
+        n_splits=5,
+        shuffle=True,
+        random_state=42,
+    )
+
+    results = []
+
+    for name, model in models.items():
+
+        pipeline = Pipeline(
+            steps=[
+                ("preprocessor", preprocessor),
+                ("classifier", model),
+            ]
+        )
+
+        scores = cross_val_score(
+            pipeline,
+            X_train,
+            y_train,
+            cv=cv,
+            scoring="f1",
+            n_jobs=-1,
+        )
+
+        print("=" * 60)
+        print(name)
+        print("=" * 60)
+
+        print(scores)
+
+        print(f"Mean F1 : {scores.mean():.4f}")
+        print(f"Std      : {scores.std():.4f}")
+
+        print()
+
+        results.append(
+            {
+                "Model": name,
+                "Mean F1": scores.mean(),
+                "Std": scores.std(),
+            }
+        )
+
+    return pd.DataFrame(results)
+
+
+# ==========================================================
+# SAVE RESULT
+# ==========================================================
+
+def save_results(result_df):
+
+    result_df.to_csv(
+        REPORT_PATH / "cv_results.csv",
+        index=False,
+    )
+
+    plt.figure(figsize=(8, 5))
+
+    plt.bar(
+        result_df["Model"],
+        result_df["Mean F1"],
+    )
+
+    plt.ylabel("Mean F1 Score")
+    plt.title("Model Comparison (5-Fold Cross Validation)")
+
+    plt.savefig(
+        REPORT_PATH / "model_comparison.png",
+        dpi=300,
+        bbox_inches="tight",
+    )
+
+    plt.close()
 
 
 # ==========================================================
@@ -155,17 +251,18 @@ def build_preprocessor() -> ColumnTransformer:
 
 def main():
 
+    print("=" * 60)
+    print("LOAD DATASET")
+    print("=" * 60)
+
     df = load_dataset()
 
     X, y = prepare_dataset(df)
 
-    X_train, X_test, y_train, y_test = split_dataset(X, y)
-
-    preprocessor = build_preprocessor()
-
-    print("=" * 60)
-    print("DATASET")
-    print("=" * 60)
+    X_train, X_test, y_train, y_test = split_dataset(
+        X,
+        y,
+    )
 
     print(f"Feature Shape : {X.shape}")
     print(f"Target Shape  : {y.shape}")
@@ -177,11 +274,36 @@ def main():
 
     print()
 
+    preprocessor = build_preprocessor()
+
     print("=" * 60)
     print("PREPROCESSOR")
     print("=" * 60)
 
     print(preprocessor)
+
+    print()
+
+    print("=" * 60)
+    print("MODEL COMPARISON")
+    print("=" * 60)
+
+    result_df = train_models(
+        preprocessor,
+        X_train,
+        y_train,
+    )
+
+    print(result_df)
+
+    save_results(result_df)
+
+    print()
+    print("=" * 60)
+    print("Training Finished")
+    print("=" * 60)
+    print(f"CSV   : {REPORT_PATH / 'cv_results.csv'}")
+    print(f"Chart : {REPORT_PATH / 'model_comparison.png'}")
 
 
 if __name__ == "__main__":
