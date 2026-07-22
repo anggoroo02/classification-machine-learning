@@ -1,0 +1,22 @@
+INFO
+============================================================
+<class 'pandas.DataFrame'>
+RangeIndex: 10999 entries, 0 to 10998
+Data columns (total 12 columns):
+ #   Column               Non-Null Count  Dtype
+---  ------               --------------  -----
+ 0   ID                   10999 non-null  int64
+ 1   Warehouse_block      10999 non-null  str
+ 2   Mode_of_Shipment     10999 non-null  str
+ 3   Customer_care_calls  10999 non-null  int64
+ 4   Customer_rating      10999 non-null  int64
+ 5   Cost_of_the_Product  10999 non-null  int64
+ 6   Prior_purchases      10999 non-null  int64
+ 7   Product_importance   10999 non-null  str
+ 8   Gender               10999 non-null  str
+ 9   Discount_offered     10999 non-null  int64
+ 10  Weight_in_gms        10999 non-null  int64
+ 11  Reached.on.Time_Y.N  10999 non-null  int64
+dtypes: int64(8), str(4)
+memory usage: 1.0 MB
+None

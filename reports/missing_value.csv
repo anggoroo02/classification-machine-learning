@@ -1,0 +1,15 @@
+MISSING VALUE
+============================================================
+ID                     0
+Warehouse_block        0
+Mode_of_Shipment       0
+Customer_care_calls    0
+Customer_rating        0
+Cost_of_the_Product    0
+Prior_purchases        0
+Product_importance     0
+Gender                 0
+Discount_offered       0
+Weight_in_gms          0
+Reached.on.Time_Y.N    0
+dtype: int64
