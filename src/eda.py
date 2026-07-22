@@ -12,7 +12,7 @@ REPORT_PATH.mkdir(exist_ok=True)
 
 df = pd.read_csv(DATA_PATH)
 
-# data inspection
+# data inspection =====================================
 print("="*60)
 print("INFO")
 print("="*60)
@@ -37,85 +37,126 @@ print("="*60)
 
 print(df.duplicated().sum())
 
-# ==========================================
-# DISTRIBUSI TARGET
-# ==========================================
+# Audit Tipe Data =====================================
+print("=" * 60)
+print("DATA TYPE VALIDATION")
+print("=" * 60)
 
-plt.figure(figsize=(6,5))
+for col in df.columns:
+    print(f"{col:25} -> {df[col].dtype}")
 
-sns.countplot(
-    data=df,
-    x="Reached.on.Time_Y.N"
-)
+# Audit Nilai Kategorikal =====================================
+print("=" * 60)
+print("UNIQUE VALUES")
+print("=" * 60)
 
-plt.title("Distribution of Target")
-plt.xlabel("Reached On Time")
-plt.ylabel("Count")
+categorical_columns = [
+    "Warehouse_block",
+    "Mode_of_Shipment",
+    "Product_importance",
+    "Gender"
+]
 
-plt.savefig(
-    REPORT_PATH / "target_distribution.png",
-    dpi=300,
-    bbox_inches="tight"
-)
+for col in categorical_columns:
+    print(f"\n{col}")
+    print(df[col].unique())
 
-plt.close()
+# # Audit Spasi Tersembunyi =====================================
+print("=" * 60)
+print("WHITESPACE CHECK")
+print("=" * 60)
 
-# missing value
-missing = df.isna().sum()
+for col in categorical_columns:
+    different = (
+        df[col].astype(str)
+              !=
+        df[col].astype(str).str.strip()
+    ).sum()
 
-plt.figure(figsize=(8,5))
+    print(col, ":", different)
 
-missing.plot(kind="bar")
+# Audit Nilai Numerik (Range Validation) =====================================
+print("=" * 60)
+print("NUMERIC RANGE VALIDATION")
+print("=" * 60)
 
-plt.title("Missing Value")
+checks = {
+    "Customer_care_calls": (2, 7),
+    "Customer_rating": (1, 5),
+    "Prior_purchases": (0, None),
+    "Discount_offered": (0, 100),
+    "Weight_in_gms": (0, None),
+    "Cost_of_the_Product": (0, None),
+}
 
-plt.ylabel("Count")
+for col, (min_val, max_val) in checks.items():
+    if min_val is not None:
+        below = (df[col] < min_val).sum()
+    else:
+        below = 0
 
-plt.savefig(
-    REPORT_PATH / "missing_value.png",
-    dpi=300,
-    bbox_inches="tight"
-)
+    if max_val is not None:
+        above = (df[col] > max_val).sum()
+    else:
+        above = 0
 
-plt.close()
+    print(f"{col}")
+    print(f"  Di bawah batas minimum : {below}")
+    print(f"  Di atas batas maksimum : {above}")
 
-# korelasi fitur numerik
-plt.figure(figsize=(10,8))
+# Audit Outlier =====================================
+print("=" * 60)
+print("OUTLIER CHECK (IQR)")
+print("=" * 60)
 
-corr = df.corr(numeric_only=True)
+numeric_columns = [
+    "Customer_care_calls",
+    "Customer_rating",
+    "Cost_of_the_Product",
+    "Prior_purchases",
+    "Discount_offered",
+    "Weight_in_gms",
+]
 
-sns.heatmap(
-    corr,
-    annot=True,
-    cmap="coolwarm",
-    fmt=".2f"
-)
+for col in numeric_columns:
 
-plt.title("Correlation Heatmap")
+    Q1 = df[col].quantile(0.25)
+    Q3 = df[col].quantile(0.75)
 
-plt.savefig(
-    REPORT_PATH / "correlation_heatmap.png",
-    dpi=300,
-    bbox_inches="tight"
-)
+    IQR = Q3 - Q1
 
-plt.close()
+    lower = Q1 - 1.5 * IQR
+    upper = Q3 + 1.5 * IQR
 
-# Product Importance vs Target
-plt.figure(figsize=(7,5))
+    outliers = ((df[col] < lower) | (df[col] > upper)).sum()
 
-sns.countplot(
-    data=df,
-    x="Product_importance",
-    hue="Reached.on.Time_Y.N"
-)
+    print(f"{col:25} : {outliers}")
 
-plt.title("Product Importance vs Target")
+# Audit ID =====================================
+print("=" * 60)
+print("ID VALIDATION")
+print("=" * 60)
 
-plt.savefig(
-    REPORT_PATH / "product_importance_vs_target.png",
-    dpi=300,
-    bbox_inches="tight"
-)
+print("Unique ID :", df["ID"].nunique())
+print("Total Row :", len(df))
 
-plt.close()
+if df["ID"].nunique() == len(df):
+    print("ID bersifat unik.")
+else:
+    print("Ada ID yang duplikat.")
+
+print(df["Prior_purchases"].value_counts().sort_index())
+print(df["Discount_offered"].value_counts().sort_index())
+
+# Audit Kolom Konstan (Constant Feature)
+print("=" * 60)
+print("CONSTANT COLUMN CHECK")
+print("=" * 60)
+
+for col in df.columns:
+    unique = df[col].nunique()
+
+    if unique == 1:
+        print(f"{col} -> KONSTAN")
+    else:
+        print(f"{col} -> {unique} unique values")
