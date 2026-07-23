@@ -85,7 +85,8 @@ class HealthResponse(BaseModel):
 class RootResponse(BaseModel):
 
     title: str
-
     version: str
-
     description: str
+    docs: str
+    health: str
+    prediction: str
