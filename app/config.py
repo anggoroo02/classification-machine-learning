@@ -45,3 +45,8 @@ def metadata_exists() -> bool:
     Memeriksa apakah file metadata.json tersedia.
     """
     return METADATA_PATH.exists()
+
+CLASS_LABELS = {
+    0: "Terlambat",
+    1: "Tepat Waktu",
+}
