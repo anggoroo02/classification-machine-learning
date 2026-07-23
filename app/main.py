@@ -1,7 +1,13 @@
 from fastapi import FastAPI
 
+from app.config import (
+    API_DESCRIPTION,
+    API_TITLE,
+    API_VERSION,
+)
+
 app = FastAPI(
-    title="Package Delivery Delay Prediction API",
-    description="REST API untuk prediksi keterlambatan pengiriman paket menggunakan Machine Learning.",
-    version="1.0.0"
+    title=API_TITLE,
+    description=API_DESCRIPTION,
+    version=API_VERSION,
 )
