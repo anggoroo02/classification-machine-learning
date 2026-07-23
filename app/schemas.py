@@ -81,6 +81,10 @@ class HealthResponse(BaseModel):
 
     metadata_loaded: bool
 
+    model_name: str
+
+    api_version: str
+
 # Root Schema
 class RootResponse(BaseModel):
 
