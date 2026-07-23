@@ -2,6 +2,7 @@
 
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -91,3 +92,69 @@ def test_prediction_is_native_python_int(
         "/predict-keterlambatan", json=valid_prediction_payload
     ).json()
     assert type(response_data["prediction"]) is int
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_value"),
+    [
+        ("Warehouse_block", "Z"),
+        ("Mode_of_Shipment", "Train"),
+        ("Product_importance", "urgent"),
+        ("Gender", "X"),
+    ],
+)
+def test_prediction_rejects_invalid_category(
+    client: TestClient,
+    valid_prediction_payload: dict[str, Any],
+    field: str,
+    invalid_value: str,
+) -> None:
+    """Invalid categorical values are rejected during request validation."""
+    payload = {**valid_prediction_payload, field: invalid_value}
+    response = client.post("/predict-keterlambatan", json=payload)
+    assert response.status_code == 422
+
+
+def test_prediction_rejects_missing_required_field(
+    client: TestClient, valid_prediction_payload: dict[str, Any]
+) -> None:
+    """A request without a required field is rejected."""
+    payload = dict(valid_prediction_payload)
+    del payload["Weight_in_gms"]
+
+    response = client.post("/predict-keterlambatan", json=payload)
+
+    assert response.status_code == 422
+
+
+def test_prediction_rejects_wrong_data_type(
+    client: TestClient, valid_prediction_payload: dict[str, Any]
+) -> None:
+    """A request with a non-integer numeric field is rejected."""
+    payload = {**valid_prediction_payload, "Customer_care_calls": "four"}
+    response = client.post("/predict-keterlambatan", json=payload)
+    assert response.status_code == 422
+
+
+def test_prediction_rejects_null_value(
+    client: TestClient, valid_prediction_payload: dict[str, Any]
+) -> None:
+    """A request with a null required value is rejected."""
+    payload = {**valid_prediction_payload, "Customer_rating": None}
+    response = client.post("/predict-keterlambatan", json=payload)
+    assert response.status_code == 422
+
+
+def test_prediction_rejects_empty_payload(client: TestClient) -> None:
+    """An empty request payload is rejected."""
+    response = client.post("/predict-keterlambatan", json={})
+    assert response.status_code == 422
+
+
+def test_prediction_ignores_extra_fields(
+    client: TestClient, valid_prediction_payload: dict[str, Any]
+) -> None:
+    """An undeclared field is ignored by the default Pydantic configuration."""
+    payload = {**valid_prediction_payload, "unexpected_field": "ignored"}
+    response = client.post("/predict-keterlambatan", json=payload)
+    assert response.status_code == 200
