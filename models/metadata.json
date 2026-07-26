@@ -1,6 +1,6 @@
 {
     "model_name": "Logistic Regression",
-    "training_date": "2026-07-22 17:19:45",
+    "training_date": "2026-07-26 17:22:46",
     "dataset": "Train.csv",
     "target_column": "Reached.on.Time_Y.N",
     "feature_columns": [
