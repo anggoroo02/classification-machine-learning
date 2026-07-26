@@ -1,13 +1,3 @@
-![Python](https://img.shields.io/badge/Python-3.12-blue)
-
-![FastAPI](https://img.shields.io/badge/FastAPI-REST-green)
-
-![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-ML-orange)
-
-![Pytest](https://img.shields.io/badge/Pytest-52_Passed-success)
-
-![License](https://img.shields.io/badge/License-Educational-lightgrey)
-
 # 📦 Package Delivery Delay Prediction API
 
 > Final Project (UAS) — Machine Learning
@@ -215,29 +205,6 @@ source .venv/bin/activate
 ```bash
 pip install -r requirements.txt
 ```
-
-## API Dependencies
-
-If you only want to run the REST API without retraining the model:
-
-```bash
-pip install -r requirements-api.txt
-
-```
----
-
-
-## Dataset Source
-
-The dataset used in this project is publicly available on Kaggle.
-
-Dataset Source:
-
-[E-Commerce Shipping Data](https://www.kaggle.com/datasets/prachi13/customer-analytics/data)
-
-License:
-
-CC0: Public Domain
 
 ---
 
